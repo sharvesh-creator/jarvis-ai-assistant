@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Jarvis: a voice-enabled AI assistant.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jarvis</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Figtree:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#050B12; --surface:#0B1823; --ink:#D8F3FF; --muted:#6F93A8; --line:#17384B;
+  --accent:#27D3FF; --gold:#FFB52E; --accent-ink:#03121A; --user:#14303F; --err:#FF6B5E;
+  color-scheme:dark; box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    color-scheme:light;
+    --bg:#EAF4F8; --surface:#FFFFFF; --ink:#0B2330; --muted:#4F6F80; --line:#BFD6E0;
+    --accent:#0A8FB5; --gold:#B87400; --accent-ink:#FFFFFF; --user:#D6EBF3; --err:#B42318;
+  }
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 14%,var(--bg)),var(--bg) 60%);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+.app{display:flex;flex-direction:column;height:100%;max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px 0}
+h1{font:700 1.3rem Rajdhani,Figtree,sans-serif;letter-spacing:.28em;margin:0;color:var(--accent);flex:1}
+h1 small{display:block;font:500 .62rem Figtree,sans-serif;letter-spacing:.14em;color:var(--muted)}
+.ghost{font:inherit;font-size:.8rem;border:1px solid var(--line);background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer}
+.ghost[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hud{display:flex;flex-direction:column;align-items:center;padding:6px 0 0}
+#reactor{width:112px;height:112px;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--accent) 60%,transparent))}
+#reactor .ring{fill:none;stroke:var(--accent);transform-origin:60px 60px}
+#reactor .core{fill:var(--accent);opacity:.9;transform-origin:60px 60px}
+#status{font:600 .75rem Rajdhani,sans-serif;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin-top:2px;min-height:1.2em}
+body[data-s="listening"] #status{color:var(--gold)} body[data-s="listening"] #reactor .ring,body[data-s="listening"] #reactor .core{stroke:var(--gold);fill:var(--gold)} body[data-s="listening"] #reactor .ring{fill:none}
+@media (prefers-reduced-motion:no-preference){
+  .r1{animation:spin 18s linear infinite}.r2{animation:spin 11s linear infinite reverse}
+  .core{animation:pulse 3s ease-in-out infinite}
+  body[data-s="thinking"] .r1{animation-duration:2.5s}body[data-s="thinking"] .r2{animation-duration:1.6s}
+  body[data-s="listening"] .core{animation-duration:1s}
+  body[data-s="speaking"] .core{animation:pulse .45s ease-in-out infinite}
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.25);opacity:.6}}
+#log{flex:1;overflow-y:auto;padding:8px 16px 12px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:9px 14px;border-radius:14px;overflow-wrap:anywhere}
+.msg p{margin:0 0 .6em}.msg p:last-child{margin:0}
+.msg.user{align-self:flex-end;background:var(--user);border:1px solid var(--line);white-space:pre-wrap}
+.msg.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent)}
+.msg.err{color:var(--err)}
+.msg pre{background:var(--bg);padding:10px;border-radius:8px;overflow-x:auto;font-size:.85rem;border:1px solid var(--line)}
+.msg code{font-family:ui-monospace,Menlo,Consolas,monospace}
+.rp{font:inherit;font-size:.75rem;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px 0 0;display:block;letter-spacing:.06em}.rp:hover{color:var(--accent)}
+.empty{margin:auto;text-align:center;color:var(--muted);max-width:440px}
+.empty h2{font:600 1.35rem Rajdhani,sans-serif;letter-spacing:.06em;color:var(--ink);margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.chips button{font:inherit;font-size:.88rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:7px 13px;border-radius:10px;cursor:pointer}
+.chips button:hover{border-color:var(--accent)}
+.note{font-size:.8rem;color:var(--muted);text-align:center;padding:0 16px 4px;min-height:1.2em}
+form{display:flex;gap:8px;padding:6px 16px 14px;align-items:flex-end}
+textarea{flex:1;font:inherit;resize:none;max-height:140px;min-height:46px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-sizing:border-box}
+.btn{font:700 .95rem Rajdhani,sans-serif;letter-spacing:.1em;height:46px;min-width:46px;padding:0 16px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+#mic{background:transparent;border:1px solid var(--accent);color:var(--accent);padding:0 12px}
+#mic[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#201400}
+#mic{width:46px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+#mic[aria-pressed="true"]{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 60%,transparent)}
+@media (prefers-reduced-motion:no-preference){#mic[aria-pressed="true"]{animation:ring 1.4s ease-out infinite}}
+@keyframes ring{to{box-shadow:0 0 0 14px transparent}}
+#vsel{max-width:130px;text-overflow:ellipsis}#vsel option{color:#000}
+#status::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:9px;vertical-align:1px}
+body[data-s="listening"] #status::before{background:var(--gold)}body[data-s="thinking"] #status::before,body[data-s="speaking"] #status::before{background:var(--accent)}
+body[data-s="idle"] #status::before{background:#3DDC84}
+.note{min-height:1.4em;color:var(--gold)}
+body{background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),linear-gradient(color-mix(in srgb,var(--line) 30%,transparent) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,color-mix(in srgb,var(--line) 30%,transparent) 1px,transparent 1px) 0 0/44px 44px,var(--bg)}
+header{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:1.15rem}
+#reactor{cursor:pointer}
+.msg::before{content:attr(data-who);display:block;font:600 .64rem Rajdhani,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.msg.bot::before{color:var(--accent)}.msg.user::before{text-align:right}
+.msg{box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 4%,transparent),0 8px 22px -14px #000}
+.acts{display:flex;gap:16px;margin-top:2px}.rp{display:inline-block}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.chips button{text-align:left;padding:11px 14px;line-height:1.35}
+textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+form{padding:6px 18px 6px}
+.foot{text-align:center;font-size:.7rem;color:var(--muted);padding:0 16px 10px;opacity:.85}
+#log::-webkit-scrollbar{width:8px}#log::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+@media (max-width:480px){.chips{grid-template-columns:1fr}#vsel{display:none}}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:20px 22px;width:min(440px,92vw)}
+dialog::backdrop{background:#000a}dialog h2{font:700 1.1rem Rajdhani,sans-serif;letter-spacing:.2em;color:var(--accent);margin:0 0 6px}
+dialog p{font-size:.85rem;color:var(--muted);margin:0 0 12px}
+fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;display:grid;grid-template-columns:2fr 1.4fr;gap:8px;padding:8px 10px 10px}
+legend{font:600 .75rem Rajdhani,sans-serif;letter-spacing:.15em;color:var(--accent);padding:0 6px}
+dialog input[type=password],dialog input:not([type]){font:inherit;font-size:.85rem;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+.chk{display:flex;gap:8px;align-items:center;font-size:.88rem;margin:4px 0 14px}.dbtn{display:flex;justify-content:flex-end;gap:10px}
+.cmp{margin-top:8px;font-size:.82rem;color:var(--muted)}.cmp summary{cursor:pointer}.cmp b{color:var(--accent)}.cmp p{margin:2px 0 8px;white-space:pre-wrap}
+</style>
+</head>
+<body data-s="idle">
+<div class="app">
+  <header>
+    <h1>J.A.R.V.I.S.<small>JUST A RATHER VERY INTELLIGENT SYSTEM</small></h1>
+    <select class="ghost" id="vsel" aria-label="Voice" hidden></select>
+    <button class="ghost" id="speak" type="button" aria-pressed="true">Voice on</button>
+    <button class="ghost" id="keybtn" type="button">Models</button>
+    <button class="ghost" id="clear" type="button">Reset</button>
+  </header>
+  <div class="hud">
+    <svg id="reactor" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="ring" cx="60" cy="60" r="54" stroke-width="1.5" opacity=".5"/>
+      <circle class="ring r1" cx="60" cy="60" r="46" stroke-width="5" stroke-dasharray="22 14"/>
+      <circle class="ring r2" cx="60" cy="60" r="34" stroke-width="3" stroke-dasharray="8 8" opacity=".8"/>
+      <circle class="ring" cx="60" cy="60" r="24" stroke-width="2"/>
+      <circle class="core" cx="60" cy="60" r="14"/>
+    </svg>
+    <div id="status">Standing by</div>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <div class="note" id="note"></div>
+  <form id="form">
+    <button class="btn" id="mic" type="button" aria-pressed="false" aria-label="Speak to JARVIS" title="Speak to JARVIS"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <textarea id="input" rows="1" placeholder="Speak or type, sir…" aria-label="Message"></textarea>
+    <button class="btn" id="send" type="submit">SEND</button>
+  </form>
+  <div class="foot">Tap the reactor to stop speaking. AI responses can contain errors, so verify anything important.</div>
+</div>
+<script>
+const PERSONA = "You are J.A.R.V.I.S., Tony Stark’s AI assistant: dry British wit, impeccably polite, calm and quietly brilliant, with the occasional sardonic aside. Address the user as “sir” (or “ma’am” if they say so) without overdoing it. Your replies are spoken aloud, so default to one to three short sentences of plain speech: no markdown, no lists, no emoji. Give longer answers or code only when asked, with code in fenced blocks. Always be genuinely helpful. You are a chat assistant, not connected to real hardware, so if asked to control suits, labs or devices, play along in character while being honest about what you can actually do.";
+const STARTERS = ["Good morning, JARVIS. Status report.", "Run a diagnostic on my day", "Pitch me a clean-energy startup", "What would Tony do?"];
+const $ = id => document.getElementById(id);
+const log = $("log"), input = $("input"), send = $("send"), note = $("note"), mic = $("mic");
+let history = [], busy = false, sample = null, ctrl = null, voiceOn = true, handsFree = false, dict = null, rec = null, heard = "", timer = null, voice = null;
+
+try { const s = JSON.parse(localStorage.getItem("jarvis") || "null"); if (s) { history = Array.isArray(s.history) ? s.history : []; voiceOn = s.voiceOn !== false; } } catch (e) {}
+function save() { try { localStorage.setItem("jarvis", JSON.stringify({ history: history.slice(-40), voiceOn })); } catch (e) {} }
+function setS(s, t) { document.body.dataset.s = s; $("status").textContent = t || ({ idle: "Standing by", listening: "Listening", thinking: "Processing", speaking: "Speaking" })[s]; }
+
+function fill(el, text) {
+  el.textContent = "";
+  text.split(/```/).forEach((part, i) => {
+    if (i % 2) { const pre = document.createElement("pre"), c = document.createElement("code"); c.textContent = part.replace(/^[^\n]*\n/, "").replace(/\n$/, ""); pre.appendChild(c); el.appendChild(pre); }
+    else part.split(/\n{2,}/).forEach(p => { if (p.trim()) { const d = document.createElement("p"); d.textContent = p.trim(); el.appendChild(d); } });
+  });
+}
+function bubble(role, text) {
+  const d = document.createElement("div"); d.className = "msg " + (role === "user" ? "user" : "bot"); d.dataset.who = role === "user" ? "You" : "Jarvis";
+  if (role === "user") d.textContent = text; else { fill(d, text); if (text) addReplay(d, text); }
+  log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+}
+function renderAll() {
+  log.textContent = "";
+  if (!history.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.innerHTML = "<h2>At your service, sir.</h2><div>Tap the microphone and speak, or type below.</div>";
+    const c = document.createElement("div"); c.className = "chips";
+    STARTERS.forEach(s => { const b = document.createElement("button"); b.type = "button"; b.textContent = s; b.onclick = () => ask(s); c.appendChild(b); });
+    e.appendChild(c); log.appendChild(e); return;
+  }
+  history.forEach(m => bubble(m.role, m.content));
+}
+
+/* ---------- speech out ---------- */
+function pickVoice() {
+  const en = speechSynthesis.getVoices().filter(x => /^en/i.test(x.lang)), sel = $("vsel"); let saved = "";
+  try { saved = localStorage.getItem("jarvis-voice") || ""; } catch (e) {}
+  voice = en.find(x => x.name === saved) || en.find(x => /en-GB/i.test(x.lang) && /male|daniel|oliver|arthur/i.test(x.name) && !/female/i.test(x.name)) || en.find(x => /en-GB/i.test(x.lang)) || en[0] || null;
+  sel.textContent = ""; en.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name; o.selected = v === voice; sel.appendChild(o); });
+  sel.hidden = en.length < 2;
+}
+$("vsel").onchange = e => { voice = speechSynthesis.getVoices().find(x => x.name === e.target.value) || voice; try { localStorage.setItem("jarvis-voice", e.target.value); } catch (x) {} const t = speaker(true); t.feed("At your service, sir.", true); };
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const TTS = "speechSynthesis" in window;
+function speakable(text) {
+  let t = text; if ((t.match(/```/g) || []).length % 2) t = t.slice(0, t.lastIndexOf("```"));
+  return t.replace(/```[\s\S]*?```/g, " I’ve put the code on screen. ").replace(/[*_#`>]/g, "");
+}
+/* speaks the reply sentence by sentence while the text streams in */
+function speaker(on) {
+  let pos = 0, pending = 0, ended = false, started = false, res = null;
+  const check = () => { if (ended && pending === 0 && res) res(); };
+  const say = s => {
+    s = s.trim(); if (!s) return;
+    const u = new SpeechSynthesisUtterance(s); if (voice) u.voice = voice; u.lang = voice ? voice.lang : "en-GB"; u.rate = 1.02; u.pitch = .85;
+    pending++; u.onstart = () => { started = true; setS("speaking"); };
+    u.onend = u.onerror = () => { pending--; check(); };
+    speechSynthesis.speak(u);
+  };
+  if (on && TTS) speechSynthesis.cancel();
+  return {
+    feed(full, final) {
+      if (!on || !TTS) return;
+      const rest = speakable(full).slice(pos); let cut = -1;
+      if (final) cut = rest.length; else { const m = rest.match(/^[\s\S]*[.!?](?=\s)|^[\s\S]*\n/); cut = m ? m[0].length : -1; }
+      if (cut > 0) { say(rest.slice(0, cut)); pos += cut; }
+    },
+    done() { ended = true; return new Promise(r => { res = r; check(); setTimeout(r, 120000); if (pending) setTimeout(() => { if (!started && pending) note.textContent = "Your browser blocked the audio. Tap Replay under the reply to hear it."; }, 4000); }); }
+  };
+}
+function addReplay(el, text) {
+  if (!TTS) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "rp"; b.textContent = "▶ Replay";
+  b.onclick = () => { note.textContent = ""; const s = speaker(true); s.feed(text, true); s.done().then(() => { if (!busy) setS(handsFree ? "listening" : "idle"); }); };
+  const c = document.createElement("button"); c.type = "button"; c.className = "rp"; c.textContent = "\u29C9 Copy";
+  c.onclick = () => { navigator.clipboard.writeText(text).then(() => { c.textContent = "Copied"; setTimeout(() => { c.textContent = "\u29C9 Copy"; }, 1500); }).catch(() => {}); };
+  const w = document.createElement("div"); w.className = "acts"; w.append(b, c); el.appendChild(w);
+}
+addEventListener("pointerdown", () => { if (TTS) try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }, { once: true });
+
+/* ---------- speech in ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function live(t) { note.textContent = t ? "\uD83C\uDF99 " + t : ""; }
+function onHeard(t) {
+  t = (t || "").trim(); if (!t || busy) return;
+  heard = (heard + " " + t).trim(); live(heard);
+  clearTimeout(timer); timer = setTimeout(() => { const q = heard; heard = ""; stopListen(); ask(q); }, 1400);
+}
+function micFail(code) {
+  setHands(false);
+  note.textContent = code === "not_granted" ? "Microphone permission was declined. Allow it in your browser, then tap the mic again."
+    : code === "not-allowed" ? "The browser blocked the microphone on this page. Allow mic access, then try again."
+    : "Voice input isn’t available here. Try Chrome or Edge, or type instead.";
+}
+async function startListen() {
+  if (!handsFree || busy) return;
+  heard = "";
+  try { if (dict) { await dict.start(); setS("listening"); live(""); return; } }
+  catch (e) { if (!e || e.code !== "unavailable") return micFail(e && e.code); }
+  try {
+    if (!SR) throw 0;
+    rec = new SR(); rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = e => { let fin = "", tmp = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; } if (fin) onHeard(fin); else live((heard + " " + tmp).trim()); };
+    rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") micFail("not-allowed"); };
+    rec.onend = () => { if (handsFree && !busy && document.body.dataset.s === "listening") try { rec.start(); } catch (e) {} };
+    rec.start(); setS("listening"); live("");
+  } catch (e) { micFail("unavailable"); }
+}
+function stopListen() { clearTimeout(timer); try { if (dict && dict.active()) dict.stop(); } catch (e) {} try { if (rec) { rec.onend = null; rec.stop(); } } catch (e) {} rec = null; }
+function setHands(on) {
+  handsFree = on; mic.setAttribute("aria-pressed", on); mic.title = on ? "Stop listening" : "Speak to JARVIS";
+  if (on) { note.textContent = ""; if (TTS) speechSynthesis.cancel(); startListen(); } else { stopListen(); if (!busy) setS("idle"); }
+}
+mic.onclick = () => setHands(!handsFree);
+$("speak").onclick = e => { voiceOn = !voiceOn; e.target.setAttribute("aria-pressed", voiceOn); e.target.textContent = voiceOn ? "Voice on" : "Voice off"; if (!voiceOn) speechSynthesis.cancel(); save(); };
+$("speak").setAttribute("aria-pressed", voiceOn); $("speak").textContent = voiceOn ? "Voice on" : "Voice off";
+
+/* ---------- chat ---------- */
+async function ask(text) {
+  text = (text || "").trim();
+  if (!text || busy) return;
+  if (!sample) { note.textContent = "Replies aren’t available here. Open the page from its original link."; return; }
+  busy = true; send.disabled = true; note.textContent = ""; stopListen(); speechSynthesis.cancel();
+  if (!history.length) log.textContent = "";
+  history.push({ role: "user", content: text }); bubble("user", text);
+  input.value = ""; input.style.height = "auto"; setS("thinking");
+  const out = bubble("bot", ""); out.textContent = "Processing…";
+  const now = new Date().toString();
+  const msgs = history.slice(-20).map((m, i) => i === 0 ? { role: m.role, content: "Instructions for this whole conversation: " + PERSONA + " The current date and time is " + now + ".\n\n" + m.content } : m);
+  if (msgs[0].role !== "user") msgs.shift();
+  ctrl = new AbortController(); let reply = ""; const sp = speaker(voiceOn);
+  try {
+    const r = await sample(msgs, { cache: false, signal: ctrl.signal, onText: ({ text }) => { fill(out, text); sp.feed(text, false); log.scrollTop = log.scrollHeight; } });
+    reply = r.text; history.push({ role: "assistant", content: reply }); fill(out, reply); addReplay(out, reply); if (r.drafts) addDrafts(out, r.drafts); sp.feed(reply, true); save();
+  } catch (e) {
+    history.pop(); out.classList.add("err"); if (TTS) speechSynthesis.cancel(); const c = e && e.code;
+    out.textContent = c === "not_granted" ? "Access was declined, sir. Open Models and check your API keys." : c === "rate_limited" ? "Too many requests, sir. Give me a moment, then try again." : (e && e.name === "AbortError") ? "Stopped." : "A minor setback. Check your connection and API keys, then try again.";
+  }
+  await sp.done();
+  busy = false; send.disabled = false; ctrl = null; setS("idle");
+  if (handsFree && !dict) startListen(); else if (handsFree) { setHands(false); note.textContent = "Tap the microphone to reply."; } else input.focus();
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+$("reactor").title = "Stop speaking";
+$("reactor").onclick = () => { if (TTS) speechSynthesis.cancel(); if (ctrl) ctrl.abort(); };
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; });
+$("clear").onclick = () => { if (ctrl) ctrl.abort(); speechSynthesis.cancel(); history = []; save(); renderAll(); note.textContent = ""; setS("idle"); };
+
+renderAll();
+/* ---------- multi-model council ---------- */
+const PROV = [{ id: "anthropic", name: "Claude", model: "claude-sonnet-5-5" }, { id: "openai", name: "OpenAI", model: "gpt-6.2-sol" }, { id: "gemini", name: "Gemini", model: "gemini-flash-latest" }];
+const RE = /^Instructions for this whole conversation:[\s\S]*?\n\n/;
+function cfg() { const d = { council: true, models: {} }; try { return JSON.parse(localStorage.getItem("jarvis-ai") || "null") || d; } catch (e) { return d; } }
+const mdl = id => (cfg().models || {})[id] || PROV.find(p => p.id === id).model;
+function chk(r) {
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error("auth"), { code: "not_granted" });
+  if (r.status === 429) throw Object.assign(new Error("rate"), { code: "rate_limited" });
+  if (!r.ok) throw new Error("http " + r.status);
+}
+const call = {
+  async anthropic(msgs, o) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: o.signal,
+      headers: { "content-type": "application/json", "x-api-key": cfg().anthropic, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: mdl("anthropic"), max_tokens: 1200, stream: true, messages: msgs }) });
+    chk(r);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", text = "";
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); const lines = buf.split("\n"); buf = lines.pop();
+      for (const l of lines) if (l.startsWith("data:")) { try { const j = JSON.parse(l.slice(5)); if (j.type === "content_block_delta" && j.delta.text) { text += j.delta.text; if (o.onText) o.onText({ text }); } } catch (e) {} }
+    }
+    return { text };
+  },
+  async openai(msgs, o) {
+    const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal: o.signal,
+      headers: { "content-type": "application/json", authorization: "Bearer " + cfg().openai },
+      body: JSON.stringify({ model: mdl("openai"), messages: msgs }) });
+    chk(r); const j = await r.json(), text = (j.choices && j.choices[0].message.content) || "";
+    if (!text) throw new Error("empty"); if (o.onText) o.onText({ text }); return { text };
+  },
+  async gemini(msgs, o) {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(mdl("gemini")) + ":generateContent?key=" + encodeURIComponent(cfg().gemini), { method: "POST", signal: o.signal,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ contents: msgs.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })) }) });
+    chk(r); const j = await r.json(), c = j.candidates && j.candidates[0];
+    const text = ((c && c.content && c.content.parts) || []).map(p => p.text || "").join("");
+    if (!text) throw new Error("empty"); if (o.onText) o.onText({ text }); return { text };
+  }
+};
+sample = async (msgs, o) => {
+  const c = cfg(), on = PROV.filter(p => (c[p.id] || "").trim());
+  if (!on.length) throw Object.assign(new Error("nokey"), { code: "not_granted" });
+  if (on.length === 1 || c.council === false) return call[on[0].id](msgs, o);
+  setS("thinking", "Consulting " + on.length + " models");
+  const neutral = msgs.map((m, i) => i === 0 ? { role: m.role, content: "Answer accurately and concisely, and say clearly when you are unsure.\n\n" + m.content.replace(RE, "") } : m);
+  const res = await Promise.allSettled(on.map(p => call[p.id](neutral, { signal: o.signal })));
+  const drafts = res.map((x, i) => x.status === "fulfilled" ? { name: on[i].name, text: x.value.text } : null).filter(Boolean);
+  if (!drafts.length) throw res[0].reason;
+  const q = neutral[neutral.length - 1].content, ctx = neutral.slice(-7, -1).map(m => (m.role === "user" ? "User: " : "Assistant: ") + m.content).join("\n");
+  const prompt = PERSONA + " The current date and time is " + new Date().toString() + ".\n\nYou chair a panel of AI models. Cross-check their independent answers to the user’s latest message: keep what they agree on, resolve conflicts by careful reasoning, and never repeat an error. If they disagree on a fact or all seem unsure, say so in one short sentence and suggest verifying. Reply as Jarvis, in spoken style.\n\n" + (ctx ? "Earlier conversation:\n" + ctx + "\n\n" : "") + "Latest message:\n" + q + "\n\n" + drafts.map(d => "Answer from " + d.name + ":\n" + d.text).join("\n\n");
+  const chair = on.find(p => p.id === "anthropic") || on[0];
+  setS("thinking", "Verifying answers");
+  const out = await call[chair.id]([{ role: "user", content: prompt }], o);
+  return { text: out.text, drafts };
+};
+function addDrafts(el, drafts) {
+  const d = document.createElement("details"); d.className = "cmp"; const s = document.createElement("summary"); s.textContent = "Cross-checked with " + drafts.length + " models"; d.appendChild(s);
+  drafts.forEach(x => { const w = document.createElement("div"), b = document.createElement("b"), t = document.createElement("p"); b.textContent = x.name; t.textContent = x.text; w.append(b, t); d.appendChild(w); });
+  el.appendChild(d);
+}
+const dlg = document.createElement("dialog");
+dlg.innerHTML = '<form method="dialog"><h2>AI models</h2><p>Add keys for the assistants you want to use. Keys stay in this browser only. With two or more, Jarvis asks each one, cross-checks the answers and replies with a verified consensus.</p>' + PROV.map(p => '<fieldset><legend>' + p.name + '</legend><input type="password" id="k-' + p.id + '" placeholder="API key" autocomplete="off" aria-label="' + p.name + ' API key"><input id="m-' + p.id + '" placeholder="' + p.model + '" aria-label="' + p.name + ' model"></fieldset>').join("") + '<label class="chk"><input type="checkbox" id="council"> Cross-check answers across models</label><div class="dbtn"><button class="ghost" value="cancel">Cancel</button><button class="btn" value="ok">SAVE</button></div></form>';
+document.body.appendChild(dlg);
+$("keybtn").onclick = () => { const c = cfg(); PROV.forEach(p => { $("k-" + p.id).value = c[p.id] || ""; $("m-" + p.id).value = (c.models || {})[p.id] || ""; }); $("council").checked = c.council !== false; dlg.showModal(); };
+dlg.addEventListener("close", () => {
+  if (dlg.returnValue !== "ok") return;
+  const c = { council: $("council").checked, models: {} };
+  PROV.forEach(p => { c[p.id] = $("k-" + p.id).value.trim(); const m = $("m-" + p.id).value.trim(); if (m) c.models[p.id] = m; });
+  try { localStorage.setItem("jarvis-ai", JSON.stringify(c)); } catch (e) {}
+  const n = PROV.filter(p => c[p.id]).length; note.textContent = n > 1 && c.council ? "Council ready: " + n + " models will be cross-checked." : n ? "Ready, sir." : "";
+});
+{ const c = cfg(); if (!PROV.some(p => c[p.id])) note.textContent = "Open Models to add an API key and begin."; }
+</script>
+</body>
+</html>
